@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>রাধা-কৃষ্ণ হোলি খেলা</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #fff5f8; font-family: 'Arial', sans-serif; touch-action: none; }
+        #game-container { position: relative; width: 100vw; height: 100vh; background: linear-gradient(to bottom, #e1f5fe, #fff5f8); }
+        .stats { position: absolute; top: 10px; width: 100%; display: flex; justify-content: space-around; font-size: 20px; font-weight: bold; color: #d81b60; z-index: 10; }
+        #radha { 
+            position: absolute; 
+            width: 80px; height: 80px; 
+            font-size: 60px; display: flex; justify-content: center; align-items: center;
+            transition: transform 0.2s; z-index: 5;
+        }
+        canvas { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 6; }
+        #overlay { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(255,255,255,0.8); display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; z-index: 20; display: none;
+        }
+        button { 
+            padding: 15px 30px; font-size: 20px; background: #ff4081; color: white; 
+            border: none; border-radius: 50px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); 
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="stats">
+        <div>স্কোর: <span id="score">0</span></div>
+        <div>সময়: <span id="timer">30</span>s</div>
+    </div>
+
+    <div id="radha">👧</div> <canvas id="paintCanvas"></canvas>
+
+    <div id="overlay">
+        <h1 id="res-text">শুভ হোলি!</h1>
+        <button onclick="startGame()">খেলুন</button>
+    </div>
+</div>
+
+<script>
+    const radha = document.getElementById('radha');
+    const canvas = document.getElementById('paintCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const overlay = document.getElementById('overlay');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let score = 0;
+    let timeLeft = 30;
+    let gameActive = false;
+    let particles = [];
+    const colors = ['#FF4081', '#7C4DFF', '#00E676', '#FFEA00', '#FF3D00', '#00B0FF'];
+
+    // রাধার মুভমেন্ট
+    let posX = 100, posY = 100;
+    let velX = 3, velY = 3;
+
+    function moveRadha() {
+        if (!gameActive) return;
+
+        posX += velX;
+        posY += velY;
+
+        if (posX + 80 > window.innerWidth || posX < 0) velX *= -1;
+        if (posY + 80 > window.innerHeight || posY < 0) velY *= -1;
+
+        radha.style.left = posX + 'px';
+        radha.style.top = posY + 'px';
+        
+        // দৌড়ানোর এফেক্ট (ফ্লিপ)
+        radha.style.transform = velX > 0 ? 'scaleX(1)' : 'scaleX(-1)';
+
+        requestAnimationFrame(moveRadha);
+    }
+
+    // রঙ ছিটানো (কৃষ্ণ যখন ট্যাপ করবে)
+    function splash(x, y, onRadha = false) {
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const count = onRadha ? 30 : 10;
+        
+        if(onRadha) {
+            score += 10;
+            scoreEl.innerText = score;
+            // রাধা যখন রঙ মাখবে তখন সে আনন্দিত হবে
+            radha.innerText = '✨😄✨';
+            setTimeout(() => { radha.innerText = '👧'; }, 500);
+        }
+
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x, y,
+                vx: (Math.random() - 0.5) * 12,
+                vy: (Math.random() - 0.5) * 12,
+                radius: Math.random() * 10 + 2,
+                color: color,
+                alpha: 1
+            });
+        }
+    }
+
+    function animateParticles() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p, i) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.alpha -= 0.02;
+            ctx.globalAlpha = p.alpha;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+            if (p.alpha <= 0) particles.splice(i, 1);
+        });
+        requestAnimationFrame(animateParticles);
+    }
+
+    // ইনপুট হ্যান্ডলিং
+    window.addEventListener('touchstart', (e) => {
+        if(!gameActive) return;
+        const x = e.touches[0].clientX;
+        const y = e.touches[0].clientY;
+        
+        // রাধাকে কি ছুঁতে পেরেছে?
+        const rRect = radha.getBoundingClientRect();
+        const isHit = x > rRect.left && x < rRect.right && y > rRect.top && y < rRect.bottom;
+        
+        splash(x, y, isHit);
+    });
+
+    function startGame() {
+        score = 0;
+        timeLeft = 30;
+        gameActive = true;
+        scoreEl.innerText = score;
+        overlay.style.display = 'none';
+        moveRadha();
+        const timer = setInterval(() => {
+            timeLeft--;
+            timerEl.innerText = timeLeft;
+            if (timeLeft <= 0) {
+                clearInterval(timer);
+                gameActive = false;
+                overlay.style.display = 'flex';
+                document.getElementById('res-text').innerText = "খেল খতম! আপনার স্কোর: " + score;
+            }
+        }, 1000);
+    }
+
+    animateParticles();
+    overlay.style.display = 'flex'; // শুরুতেই বাটন দেখাবে
+</script>
+
+</body>
+</html>
